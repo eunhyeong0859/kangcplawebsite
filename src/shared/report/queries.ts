@@ -71,3 +71,21 @@ export async function getReport(id: number): Promise<ReportRecord | null> {
   // 있으면 화면용으로 바꿔 돌려줍니다.
   return data ? toRecord(data as never) : null;
 }
+
+// 처리 대기(접수완료) 신고 건수를 신고 구분별로 셉니다(본문 데이터는 가져오지 않아 가볍습니다).
+export async function countWaitingReports(companyId: number | null): Promise<Record<ReportType, number>> {
+  // Supabase 연결을 만듭니다.
+  const supabase = await createClient();
+  // 구분 열만 조회합니다.
+  let query = supabase.from('reports').select('type').eq('status', '접수완료');
+  // 회원사 조건을 붙입니다.
+  if (companyId) query = query.eq('company_id', companyId);
+  // 조회를 실행합니다.
+  const { data, error } = await query;
+  // 오류면 던집니다.
+  if (error) throw new Error(`신고내역을 불러오지 못했습니다: ${error.message}`);
+  // 구분별로 셉니다.
+  const counts = { 입사: 0, 변경: 0, 퇴사: 0 } as Record<ReportType, number>;
+  for (const row of data ?? []) counts[row.type] += 1;
+  return counts;
+}

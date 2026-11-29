@@ -21,12 +21,14 @@ export type Session = {
 export const getSession = cache(async (): Promise<Session | null> => {
   // Supabase 연결을 만듭니다.
   const supabase = await createClient();
-  // 인증 서버에 토큰을 확인해 사용자 정보를 받습니다.
-  const { data: { user } } = await supabase.auth.getUser();
+  // 토큰 서명을 로컬에서 검증합니다(인증 서버 왕복 없음. proxy.ts 도 같은 방식으로 이미 검증함).
+  const { data } = await supabase.auth.getClaims();
+  // 사용자 ID 입니다(로그인하지 않았으면 없음).
+  const userId = data?.claims?.sub;
   // 로그인하지 않았으면 null 입니다.
-  if (!user) return null;
+  if (!userId) return null;
   // 프로필과 소속 회원사 이름을 함께 조회합니다.
-  const { data: profile } = await supabase.from('profiles').select('*, companies(name)').eq('id', user.id).single();
+  const { data: profile } = await supabase.from('profiles').select('*, companies(name)').eq('id', userId).single();
   // 프로필이 없으면(가입 트리거 미설치 등) null 입니다.
   if (!profile) return null;
   // 조회 결과에서 회사 정보와 프로필 열을 분리합니다.
@@ -34,7 +36,7 @@ export const getSession = cache(async (): Promise<Session | null> => {
   // 관리자 여부를 계산합니다(승인까지 된 admin 만).
   const isAdmin = rest.role === 'admin' && rest.approved;
   // 세션 정보를 돌려줍니다.
-  return { userId: user.id, profile: rest, companyName: companies?.name ?? (isAdmin ? '강앤파트너스' : ''), isAdmin };
+  return { userId, profile: rest, companyName: companies?.name ?? (isAdmin ? '강앤파트너스' : ''), isAdmin };
 });
 
 // 로그인이 필요한 화면에서 호출합니다. 로그인 안 했으면 로그인 화면으로 보냅니다.

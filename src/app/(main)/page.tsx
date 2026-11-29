@@ -3,9 +3,9 @@ import Link from 'next/link';
 // 세션 확인 함수를 가져옵니다.
 import { requireSession } from '@/features/auth/session';
 // 근로자 목록 함수를 가져옵니다.
-import { listEmployees } from '@/features/employees/queries';
+import { countEmployeesByStatus } from '@/features/employees/queries';
 // 신고서 조회 함수를 가져옵니다.
-import { listReports } from '@/shared/report/queries';
+import { countWaitingReports, listReports } from '@/shared/report/queries';
 // 신고내역 표를 가져옵니다.
 import { ReportTable } from '@/shared/report/ReportTable';
 // 패널 컴포넌트를 가져옵니다.
@@ -26,9 +26,11 @@ export default async function HomePage() {
   // 최근 신고, 처리 대기 신고, 재직 근로자를 동시에 가져옵니다.
   const [recent, waiting, employees] = await Promise.all([
     listReports({ companyId, limit: 5 }), // 최근 5건
-    listReports({ companyId, status: '접수완료' }), // 처리 대기
-    listEmployees({ companyId, statuses: ['입사대기', '재직', '퇴사예정'] }), // 재직 근로자
+    countWaitingReports(companyId), // 처리 대기 건수(구분별)
+    countEmployeesByStatus(companyId), // 근로자 수(상태별)
   ]);
+  // 처리 대기 신고 총 건수입니다.
+  const waitingTotal = waiting.입사 + waiting.변경 + waiting.퇴사;
   // 화면을 그립니다.
   return (
     <>
@@ -44,7 +46,7 @@ export default async function HomePage() {
             <Link key={t} className="tile" href={session.isAdmin ? LIST_PATH[t] : REPORT_NEW_PATH[t]}>
               <span className="no">{String(i + 1).padStart(2, '0')}</span>
               <span className="arrow" aria-hidden>↗</span>
-              <b>{t}신고{session.isAdmin ? ` · ${waiting.filter((r) => r.type === t).length}건 대기` : ''}</b>
+              <b>{t}신고{session.isAdmin ? ` · ${waiting[t]}건 대기` : ''}</b>
               <small>{REPORT_DESCRIPTIONS[t]}</small>
             </Link>
           ))}
@@ -52,10 +54,10 @@ export default async function HomePage() {
       </Reveal>
       <Reveal delay={120}>
         <div className="stats">
-          <div className="stat"><small>재직 근로자</small><b>{employees.filter((e) => e.status === '재직').length}명</b></div>
-          <div className="stat"><small>입사 처리 대기</small><b>{employees.filter((e) => e.status === '입사대기').length}명</b></div>
-          <div className="stat"><small>퇴사 처리 대기</small><b>{employees.filter((e) => e.status === '퇴사예정').length}명</b></div>
-          <div className="stat"><small>처리 대기 신고</small><b>{waiting.length}건</b></div>
+          <div className="stat"><small>재직 근로자</small><b>{employees.재직}명</b></div>
+          <div className="stat"><small>입사 처리 대기</small><b>{employees.입사대기}명</b></div>
+          <div className="stat"><small>퇴사 처리 대기</small><b>{employees.퇴사예정}명</b></div>
+          <div className="stat"><small>처리 대기 신고</small><b>{waitingTotal}건</b></div>
         </div>
       </Reveal>
       <Reveal>

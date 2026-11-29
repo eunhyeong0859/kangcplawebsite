@@ -42,3 +42,21 @@ export async function listEmployeeOptions(companyId: number | null) {
   // 선택 상자에 필요한 값만 남깁니다.
   return rows.map((e) => ({ id: e.id, name: e.name, rrnMasked: e.rrn_masked }));
 }
+
+// 근로자 수를 상태별로 셉니다(상태 열만 조회해 가볍습니다).
+export async function countEmployeesByStatus(companyId: number | null) {
+  // Supabase 연결을 만듭니다.
+  const supabase = await createClient();
+  // 상태 열만 조회합니다.
+  let query = supabase.from('employees').select('status').in('status', ['입사대기', '재직', '퇴사예정']);
+  // 회원사 조건을 붙입니다.
+  if (companyId) query = query.eq('company_id', companyId);
+  // 조회를 실행합니다.
+  const { data, error } = await query;
+  // 오류면 던집니다.
+  if (error) throw new Error(`근로자 목록을 불러오지 못했습니다: ${error.message}`);
+  // 상태별로 셉니다.
+  const counts: Record<string, number> = { 입사대기: 0, 재직: 0, 퇴사예정: 0 };
+  for (const row of data ?? []) counts[row.status] += 1;
+  return counts;
+}

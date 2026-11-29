@@ -130,28 +130,28 @@ drop policy if exists companies_read  on public.companies;
 drop policy if exists companies_admin on public.companies;
 create policy companies_read  on public.companies for select to authenticated using (true);
 create policy companies_admin on public.companies for all    to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using ((select public.is_admin())) with check ((select public.is_admin()));
 
 -- 회원 정보: 본인 것만 조회, 관리자는 전체 조회·승인·권한 변경
 drop policy if exists profiles_read  on public.profiles;
 drop policy if exists profiles_admin on public.profiles;
 create policy profiles_read  on public.profiles for select to authenticated
-  using (id = auth.uid() or public.is_admin());
+  using (id = (select auth.uid()) or (select public.is_admin()));
 create policy profiles_admin on public.profiles for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using ((select public.is_admin())) with check ((select public.is_admin()));
 
 -- 신고서: 회원은 자기 회사 것만 조회, 관리자는 전체 조회·처리완료. 제출은 submit_report 함수로만.
 drop policy if exists reports_read  on public.reports;
 drop policy if exists reports_admin on public.reports;
 create policy reports_read  on public.reports for select to authenticated
-  using (public.is_admin() or company_id = public.my_company());
+  using ((select public.is_admin()) or company_id = (select public.my_company()));
 create policy reports_admin on public.reports for update to authenticated
-  using (public.is_admin()) with check (public.is_admin());
+  using ((select public.is_admin())) with check ((select public.is_admin()));
 
 -- 열람 기록: 관리자만 조회
 drop policy if exists rrn_log_admin on public.rrn_access_log;
 create policy rrn_log_admin on public.rrn_access_log for select to authenticated
-  using (public.is_admin());
+  using ((select public.is_admin()));
 
 -- 암호문 열(rrn_enc)은 화면에서 아예 읽을 수 없게 열 단위로 막음
 revoke all on public.reports from anon, authenticated;
@@ -355,24 +355,24 @@ drop policy if exists employees_insert on public.employees;
 drop policy if exists employees_update on public.employees;
 drop policy if exists employees_delete on public.employees;
 create policy employees_read   on public.employees for select to authenticated
-  using (public.is_admin() or company_id = public.my_company());
+  using ((select public.is_admin()) or company_id = (select public.my_company()));
 create policy employees_insert on public.employees for insert to authenticated
-  with check (public.is_admin() or company_id = public.my_company());
+  with check ((select public.is_admin()) or company_id = (select public.my_company()));
 create policy employees_update on public.employees for update to authenticated
-  using (public.is_admin() or company_id = public.my_company())
-  with check (public.is_admin() or company_id = public.my_company());
+  using ((select public.is_admin()) or company_id = (select public.my_company()))
+  with check ((select public.is_admin()) or company_id = (select public.my_company()));
 create policy employees_delete on public.employees for delete to authenticated
-  using (public.is_admin());
+  using ((select public.is_admin()));
 
 drop policy if exists payroll_rw on public.payroll;
 create policy payroll_rw on public.payroll for all to authenticated
-  using (public.is_admin() or company_id = public.my_company())
-  with check (public.is_admin() or company_id = public.my_company());
+  using ((select public.is_admin()) or company_id = (select public.my_company()))
+  with check ((select public.is_admin()) or company_id = (select public.my_company()));
 
 drop policy if exists attendance_rw on public.attendance;
 create policy attendance_rw on public.attendance for all to authenticated
-  using (public.is_admin() or company_id = public.my_company())
-  with check (public.is_admin() or company_id = public.my_company());
+  using ((select public.is_admin()) or company_id = (select public.my_company()))
+  with check ((select public.is_admin()) or company_id = (select public.my_company()));
 
 revoke all on public.employees, public.payroll, public.attendance from anon;
 grant select, insert, update, delete on public.employees, public.payroll, public.attendance to authenticated;
